@@ -26,7 +26,7 @@ def bars(thickness, alpha=255):
 save("overlay", bars(3))
 
 # Two slow eyelid-like blinks, represented by eight animation frames.
-blink_thickness = [3, 10, 16, 10, 3, 10, 16, 3]
+blink_thickness = [8, 20, 32, 20, 8, 20, 32, 3]
 for i, t in enumerate(blink_thickness):
     save(f"blink_{i}", bars(t))
 
