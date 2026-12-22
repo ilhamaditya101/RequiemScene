@@ -3,11 +3,9 @@ package dev.ilhamaditya.requiemscene;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -20,8 +18,10 @@ public final class CinematicManager implements Listener {
     private final Map<UUID, PlayerState> returns = new HashMap<>();
     private BukkitTask task;
     private ArmorStand camera;
-    private int ticks;
-    private Location focus;
+    private int segment;
+    private int segmentTick;
+    private int ticksPerSegment;
+    private List<SceneFrameManager.Frame> playbackFrames = List.of();
 
     private record PlayerState(Location location, GameMode gameMode, boolean allowFlight,
                                boolean flying, float walkSpeed, float flySpeed) {}
@@ -35,12 +35,18 @@ public final class CinematicManager implements Listener {
 
     public void start() {
         if (running()) return;
-        focus = plugin.crystal().location();
-        if (focus == null) throw new IllegalStateException("Crystal world is not loaded. Set the crystal location first.");
+        playbackFrames = new ArrayList<>(plugin.frames().frames());
+        if (playbackFrames.size() < 2) {
+            throw new IllegalStateException("Minimal buat 2 keyframe dengan item Scene Camera Tool.");
+        }
 
-        Location firstCamera = cameraPosition(0);
-        World world = focus.getWorld();
-        camera = world.spawn(firstCamera.clone().subtract(0, 1.62, 0), ArmorStand.class, stand -> {
+        Location first = playbackFrames.get(0).location();
+        if (first == null) throw new IllegalStateException("World keyframe pertama tidak ditemukan.");
+        for (SceneFrameManager.Frame frame : playbackFrames) {
+            if (frame.location() == null) throw new IllegalStateException("World keyframe tidak ditemukan: " + frame.world());
+        }
+
+        camera = first.getWorld().spawn(first.clone().subtract(0, 1.62, 0), ArmorStand.class, stand -> {
             stand.setInvisible(true);
             stand.setMarker(true);
             stand.setGravity(false);
@@ -60,65 +66,86 @@ public final class CinematicManager implements Listener {
                     player.isFlying(), player.getWalkSpeed(), player.getFlySpeed()));
             player.setFlying(false);
             player.setGameMode(GameMode.SPECTATOR);
-            player.teleport(firstCamera);
+            player.teleport(first);
             player.setSpectatorTarget(camera);
             player.showTitle(Title.title(
                     net.kyori.adventure.text.Component.text(strip(color(plugin.getConfig().getString("cutscene.title", "&5&lETERNAL CRYSTAL")))),
                     net.kyori.adventure.text.Component.text(strip(color(plugin.getConfig().getString("cutscene.subtitle", "&dThe ancient power awakens...")))),
                     Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofMillis(500))));
             try {
-                player.playSound(firstCamera, Sound.valueOf(plugin.getConfig().getString("cutscene.sound", "BLOCK_BEACON_ACTIVATE")), 1f, .7f);
+                player.playSound(first, Sound.valueOf(plugin.getConfig().getString("cutscene.sound", "BLOCK_BEACON_ACTIVATE")), 1f, .7f);
             } catch (IllegalArgumentException ignored) {
                 plugin.getLogger().warning("Unknown cutscene sound in config.yml.");
             }
         }
 
-        ticks = 0;
-        int duration = Math.max(5, plugin.getConfig().getInt("cutscene.duration-seconds", 18)) * 20;
-        task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (camera == null || !camera.isValid()) {
-                stop();
-                return;
-            }
-            ticks++;
-            double progress = Math.min(1.0, (double) ticks / duration);
-            Location next = cameraPosition(progress);
-            camera.teleport(next.subtract(0, 1.62, 0));
-            if (ticks >= duration) stop();
-        }, 1L, 1L);
+        double seconds = Math.max(.25, plugin.getConfig().getDouble("cutscene.seconds-per-frame", 3.0));
+        ticksPerSegment = Math.max(1, (int) Math.round(seconds * 20.0));
+        segment = 0;
+        segmentTick = 0;
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
-    // A single shared camera path: wide orbit, close approach, then a rising reveal.
-    private Location cameraPosition(double progress) {
-        double orbitEnd = .72;
-        double angle;
-        double radius;
-        double height;
-        if (progress <= orbitEnd) {
-            double p = smooth(progress / orbitEnd);
-            angle = Math.toRadians(-45 + 300 * p);
-            radius = lerp(9.0, 5.5, p);
-            height = lerp(4.2, 3.2, p);
-        } else {
-            double p = smooth((progress - orbitEnd) / (1.0 - orbitEnd));
-            angle = Math.toRadians(255 + 55 * p);
-            radius = lerp(5.5, 2.8, p);
-            height = lerp(3.2, 9.0, p);
+    private void tick() {
+        if (camera == null || !camera.isValid()) {
+            stop();
+            return;
         }
-        double x = focus.getX() + Math.cos(angle) * radius;
-        double z = focus.getZ() + Math.sin(angle) * radius;
-        Location result = new Location(focus.getWorld(), x, focus.getY() + height, z);
-        Location target = focus.clone().add(0, .7, 0);
-        result.setDirection(target.toVector().subtract(result.toVector()));
-        return result;
+        if (segment >= playbackFrames.size() - 1) {
+            stop();
+            return;
+        }
+
+        SceneFrameManager.Frame from = playbackFrames.get(segment);
+        SceneFrameManager.Frame to = playbackFrames.get(segment + 1);
+
+        if (to.cut()) {
+            if (segmentTick == 0) {
+                Location cut = to.location();
+                camera.teleport(cut.clone().subtract(0, 1.62, 0));
+            }
+        } else {
+            double t = Math.min(1.0, (double) segmentTick / ticksPerSegment);
+            Location next = interpolate(segment, t);
+            camera.teleport(next.clone().subtract(0, 1.62, 0));
+        }
+
+        segmentTick++;
+        if (segmentTick > ticksPerSegment) {
+            segment++;
+            segmentTick = 0;
+            if (segment >= playbackFrames.size() - 1) stop();
+        }
     }
 
-    private double smooth(double value) {
-        double t = Math.max(0, Math.min(1, value));
-        return t * t * (3 - 2 * t);
+    private Location interpolate(int index, double t) {
+        SceneFrameManager.Frame a = playbackFrames.get(index);
+        SceneFrameManager.Frame b = playbackFrames.get(index + 1);
+        SceneFrameManager.Frame before = index > 0 && !a.cut() ? playbackFrames.get(index - 1) : a;
+        SceneFrameManager.Frame after = index + 2 < playbackFrames.size() && !b.cut()
+                ? playbackFrames.get(index + 2) : b;
+
+        double x = catmull(before.x(), a.x(), b.x(), after.x(), t);
+        double y = catmull(before.y(), a.y(), b.y(), after.y(), t);
+        double z = catmull(before.z(), a.z(), b.z(), after.z(), t);
+        double eased = t * t * (3.0 - 2.0 * t);
+        float yaw = (float) lerpAngle(a.yaw(), b.yaw(), eased);
+        float pitch = (float) (a.pitch() + (b.pitch() - a.pitch()) * eased);
+        return new Location(Bukkit.getWorld(a.world()), x, y, z, yaw, pitch);
     }
 
-    private double lerp(double a, double b, double t) { return a + (b - a) * t; }
+    private double catmull(double p0, double p1, double p2, double p3, double t) {
+        double t2 = t * t;
+        double t3 = t2 * t;
+        return 0.5 * ((2 * p1) + (-p0 + p2) * t +
+                (2*p0 - 5*p1 + 4*p2 - p3) * t2 +
+                (-p0 + 3*p1 - 3*p2 + p3) * t3);
+    }
+
+    private double lerpAngle(double from, double to, double t) {
+        double difference = ((to - from + 540.0) % 360.0) - 180.0;
+        return from + difference * t;
+    }
 
     public void stop() {
         if (task != null) task.cancel();
@@ -131,13 +158,7 @@ public final class CinematicManager implements Listener {
         }
         if (camera != null && camera.isValid()) camera.remove();
         camera = null;
-        focus = null;
-    }
-
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        // Keep the saved return state so a player who disconnects mid-cutscene
-        // is restored when they rejoin.
+        playbackFrames = List.of();
     }
 
     @EventHandler
