@@ -9,7 +9,7 @@ crystal:
   bob-height: 0.18
   bob-speed: 0.8
   name-tag: "&5&lETERNAL CRYSTAL"
-  name-tag-height: 1.8
+  name-tag-height: 2.2
   name-tag-scale: 1.0
   particle: PORTAL
 
