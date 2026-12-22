@@ -29,3 +29,10 @@ jobs:
           path: target/RequiemScene-*.jar
           if-no-files-found: error
           retention-days: 14
+      - name: Upload manual resource pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: RequiemScene-ResourcePack
+          path: resourcepack/
+          if-no-files-found: error
+          retention-days: 14
