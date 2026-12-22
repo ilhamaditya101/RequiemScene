@@ -1,4 +1,4 @@
-name: Build RequiemScene # publishes plugin and manual resource pack
+name: Build RequiemScene
 
 on:
   push:
@@ -27,12 +27,5 @@ jobs:
         with:
           name: RequiemScene
           path: target/RequiemScene-*.jar
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload manual resource pack
-        uses: actions/upload-artifact@v4
-        with:
-          name: RequiemScene-ResourcePack
-          path: resourcepack/
           if-no-files-found: error
           retention-days: 14
