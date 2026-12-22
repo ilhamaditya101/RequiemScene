@@ -3,21 +3,21 @@
     {
       "type": "bitmap",
       "file": "requiemscene:ui/letterbox.png",
-      "ascent": 256,
+      "ascent": 1024,
       "height": 2048,
       "chars": ["\uE000"]
     },
     {
       "type": "bitmap",
       "file": "requiemscene:ui/letterbox_blink.png",
-      "ascent": 256,
+      "ascent": 1024,
       "height": 2048,
       "chars": ["\uE001"]
     },
     {
       "type": "bitmap",
       "file": "requiemscene:ui/fade_out.png",
-      "ascent": 256,
+      "ascent": 1024,
       "height": 2048,
       "chars": ["\uE002"]
     }
