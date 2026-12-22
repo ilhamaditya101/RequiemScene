@@ -88,11 +88,11 @@ public final class CinematicManager implements Listener {
         lastTitleFrame = index;
         var frame = playbackFrames.get(index);
         if (frame.text() == null || frame.text().isBlank()) return;
-        Component title = Component.text("\uE000\n").font(Key.key("requiemscene", "cinematic")).append(LEGACY.deserialize(frame.text()));
+        Component title = Component.text("\uE000").font(Key.key("requiemscene", "cinematic"));
         Title.Times times = Title.Times.times(Duration.ofMillis(150), Duration.ofMinutes(10), Duration.ZERO);
         for (UUID id : new ArrayList<>(returns.keySet())) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null) p.showTitle(Title.title(title, Component.empty(), times));
+            if (p != null) p.showTitle(Title.title(title, LEGACY.deserialize(frame.text()), times));
         }
     }
     private void tick() {
