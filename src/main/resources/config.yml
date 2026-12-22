@@ -4,10 +4,13 @@ crystal:
   y: 100.0
   z: 0.5
   material: AMETHYST_BLOCK
-  name-tag: "&5&lETERNAL CRYSTAL"
+  block-scale: 1.8
+  rotation-speed: 20.0
   bob-height: 0.18
-  bob-speed: 0.08
-  rotation-speed: 2.0
+  bob-speed: 0.8
+  name-tag: "&5&lETERNAL CRYSTAL"
+  name-tag-height: 1.8
+  name-tag-scale: 1.0
   particle: PORTAL
 
 activation:
