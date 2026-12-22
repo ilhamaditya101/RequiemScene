@@ -7,7 +7,7 @@ FONT = os.path.join(ROOT, "assets", "requiemscene", "font")
 os.makedirs(ASSET, exist_ok=True)
 os.makedirs(FONT, exist_ok=True)
 
-W, H = 512, 256
+W, H = 128, 64
 
 def save(name, draw_fn):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -23,10 +23,10 @@ def bars(thickness, alpha=255):
     return draw
 
 # Normal cinematic letterbox.
-save("overlay", bars(22))
+save("overlay", bars(6))
 
 # Two slow eyelid-like blinks, represented by eight animation frames.
-blink_thickness = [22, 54, 104, 128, 104, 54, 22, 22]
+blink_thickness = [6, 14, 26, 32, 26, 14, 6, 6]
 for i, t in enumerate(blink_thickness):
     save(f"blink_{i}", bars(t))
 
@@ -46,7 +46,7 @@ with open(os.path.join(FONT, "overlay.json"), "w", encoding="utf-8") as f:
 
 os.makedirs(ROOT, exist_ok=True)
 with open(os.path.join(ROOT, "pack.mcmeta"), "w", encoding="utf-8") as f:
-    json.dump({"pack":{"pack_format":75,"supported_formats":{"min_inclusive":64,"max_inclusive":99},"description":"RequiemScene Cinematic HUD Overlay"}}, f, indent=2)
+    json.dump({"pack":{"min_format":75,"max_format":75,"description":"RequiemScene Cinematic HUD Overlay"}}, f, indent=2)
 
 os.makedirs("dist", exist_ok=True)
 with zipfile.ZipFile("dist/RequiemScene-ResourcePack.zip","w",zipfile.ZIP_DEFLATED) as z:
