@@ -126,16 +126,9 @@ public final class CinematicManager implements Listener {
         for (var entry : new HashMap<>(returns).entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player == null || !player.isOnline()) continue;
-            PlayerState state = entry.getValue();
-            player.setSpectatorTarget(null);
-            player.setGameMode(state.gameMode());
-            player.teleport(state.location());
-            player.setWalkSpeed(state.walkSpeed());
-            player.setFlySpeed(state.flySpeed());
-            player.setAllowFlight(state.allowFlight());
-            if (state.flying() && state.allowFlight()) player.setFlying(true);
+            restore(player, entry.getValue());
+            returns.remove(entry.getKey());
         }
-        returns.clear();
         if (camera != null && camera.isValid()) camera.remove();
         camera = null;
         focus = null;
