@@ -26,8 +26,8 @@ public final class CrystalManager {
         remove();
         Location loc = location();
         if (loc == null) throw new IllegalStateException("Configured crystal world is not loaded.");
-        Material material = Material.matchMaterial(plugin.getConfig().getString("crystal.material", "AMETHYST_BLOCK"));
-        if (material == null || !material.isBlock()) material = Material.AMETHYST_BLOCK;
+        Material configured = Material.matchMaterial(plugin.getConfig().getString("crystal.material", "AMETHYST_BLOCK"));
+        final Material material = configured == null || !configured.isBlock() ? Material.AMETHYST_BLOCK : configured;
         display = loc.getWorld().spawn(loc, BlockDisplay.class, entity -> {
             entity.setBlock(material.createBlockData());
             entity.setBillboard(Display.Billboard.FIXED);
