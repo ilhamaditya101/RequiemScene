@@ -110,10 +110,14 @@ public final class CinematicManager implements Listener {
         float width = (float) plugin.getConfig().getDouble("cutscene.letterbox.width", 8.0);
         float height = (float) plugin.getConfig().getDouble("cutscene.letterbox.height", 0.55);
         float depth = (float) plugin.getConfig().getDouble("cutscene.letterbox.depth", 0.04);
+        // 1.21.x Display metadata indices: translation=11, scale=12,
+        // billboard=15, BlockDisplay block_state=23. Incorrect indices/types
+        // make vanilla clients reject the metadata packet as a protocol error.
         List<EntityData<?>> metadata = List.of(
-                new EntityData<>(11, EntityDataTypes.VECTOR3F, new Vector3f(width, height, depth)),
-                new EntityData<>(14, EntityDataTypes.BYTE, (byte) 0),
-                new EntityData<>(22, EntityDataTypes.BLOCK_STATE, state.getGlobalId())
+                new EntityData<>(11, EntityDataTypes.VECTOR3F, new Vector3f(0f, 0f, 0f)),
+                new EntityData<>(12, EntityDataTypes.VECTOR3F, new Vector3f(width, height, depth)),
+                new EntityData<>(15, EntityDataTypes.BYTE, (byte) 0),
+                new EntityData<>(23, EntityDataTypes.BLOCK_STATE, state)
         );
         sendSpawn(player, topId, view, metadata);
         sendSpawn(player, bottomId, view, metadata);
