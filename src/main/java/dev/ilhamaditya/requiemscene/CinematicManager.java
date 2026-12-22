@@ -40,7 +40,6 @@ public final class CinematicManager implements Listener {
         Location first = playbackFrames.get(0).location();
         if (first == null) throw new IllegalStateException("World keyframe pertama tidak ditemukan.");
         for (var f : playbackFrames) if (f.location() == null) throw new IllegalStateException("World keyframe tidak ditemukan: " + f.world());
-
         camera = first.getWorld().spawn(first.clone().subtract(0, 1.62, 0), ArmorStand.class, e -> {
             e.setInvisible(true); e.setMarker(true); e.setGravity(false); e.setInvulnerable(true);
             e.setSilent(true); e.setCollidable(false); e.setPersistent(false); e.setBasePlate(false);
@@ -70,50 +69,40 @@ public final class CinematicManager implements Listener {
         topBar = spawnBar(at, barMaterial);
         bottomBar = spawnBar(at, barMaterial);
     }
-
     private BlockDisplay spawnBar(Location at, Material material) {
         return at.getWorld().spawn(at, BlockDisplay.class, display -> {
-            display.setBlock(material.createBlockData());
-            display.setBillboard(Display.Billboard.FIXED);
-            display.setPersistent(false);
-            display.setInvulnerable(true);
-            display.setInterpolationDuration(1);
-            display.setTeleportDuration(1);
+            display.setBlock(material.createBlockData()); display.setBillboard(Display.Billboard.FIXED);
+            display.setPersistent(false); display.setInvulnerable(true);
+            display.setInterpolationDuration(1); display.setTeleportDuration(1);
         });
     }
-
     private void updateLetterbox() {
         if (camera == null || !camera.isValid() || topBar == null || bottomBar == null) return;
-        Location view = camera.getLocation();
+        // ArmorStand camera entity is spawned 1.62 blocks below the actual spectator eye.
+        Location view = camera.getLocation().add(0, 1.62, 0);
         Vector forward = view.getDirection().normalize();
         Vector right = new Vector(Math.cos(Math.toRadians(view.getYaw())), 0,
                 -Math.sin(Math.toRadians(view.getYaw()))).normalize();
         Vector up = forward.clone().crossProduct(right).normalize();
         if (up.lengthSquared() < 0.001) up = new Vector(0, 1, 0);
-
         double distance = plugin.getConfig().getDouble("cutscene.letterbox.distance", 2.0);
         double verticalOffset = plugin.getConfig().getDouble("cutscene.letterbox.vertical-offset", 1.05);
         float width = (float) plugin.getConfig().getDouble("cutscene.letterbox.width", 8.0);
         float height = (float) plugin.getConfig().getDouble("cutscene.letterbox.height", 0.55);
         float depth = (float) plugin.getConfig().getDouble("cutscene.letterbox.depth", 0.04);
-
         Location center = view.clone().add(forward.multiply(distance));
         positionBar(topBar, center.clone().add(up.clone().multiply(verticalOffset)), view, width, height, depth);
         positionBar(bottomBar, center.clone().subtract(up.multiply(verticalOffset)), view, width, height, depth);
     }
-
     private void positionBar(BlockDisplay bar, Location at, Location view, float width, float height, float depth) {
-        bar.teleport(at);
-        bar.setRotation(view.getYaw(), view.getPitch());
+        bar.teleport(at); bar.setRotation(view.getYaw(), view.getPitch());
         bar.setTransformation(new Transformation(new Vector3f(-width / 2f, -height / 2f, -depth / 2f),
                 new AxisAngle4f(0, 0, 1, 0), new Vector3f(width, height, depth), new AxisAngle4f(0, 0, 1, 0)));
     }
-
     private Sound sound() {
         try { return Sound.valueOf(plugin.getConfig().getString("cutscene.sound", "BLOCK_BEACON_ACTIVATE")); }
         catch (IllegalArgumentException ex) { return Sound.BLOCK_BEACON_ACTIVATE; }
     }
-
     private void enterFrame(int index) {
         if (index < 0 || index >= playbackFrames.size() || lastTitleFrame == index) return;
         lastTitleFrame = index;
@@ -126,15 +115,12 @@ public final class CinematicManager implements Listener {
             if (p != null) p.showTitle(Title.title(title, Component.empty(), times));
         }
     }
-
     private void tick() {
         if (camera == null || !camera.isValid()) { stop(); return; }
         while (segment < playbackFrames.size() - 1 && playbackFrames.get(segment + 1).cut()) {
             SceneFrameManager.Frame cutFrame = playbackFrames.get(segment + 1);
             camera.teleport(cutFrame.location().clone().subtract(0, 1.62, 0));
-            segment++;
-            segmentTick = 0;
-            enterFrame(segment);
+            segment++; segmentTick = 0; enterFrame(segment);
         }
         if (segment >= playbackFrames.size() - 1) { stop(); return; }
         Location next = interpolate(segment, Math.min(1.0, (double) segmentTick / ticksPerSegment));
@@ -143,13 +129,10 @@ public final class CinematicManager implements Listener {
         updateLetterbox();
         segmentTick++;
         if (segmentTick > ticksPerSegment) {
-            segment++;
-            segmentTick = 0;
-            enterFrame(segment);
+            segment++; segmentTick = 0; enterFrame(segment);
             if (segment >= playbackFrames.size() - 1) stop();
         }
     }
-
     private Location interpolate(int i, double t) {
         var a = playbackFrames.get(i); var b = playbackFrames.get(i + 1);
         var before = i > 0 && !a.cut() ? playbackFrames.get(i - 1) : a;
@@ -167,16 +150,13 @@ public final class CinematicManager implements Listener {
         return .5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);
     }
     private double lerpAngle(double a, double b, double t) { return a + (((b-a+540)%360)-180)*t; }
-
     public boolean stop(Player p) {
         PlayerState state = returns.remove(p.getUniqueId());
         if (state == null) return false;
-        restore(p, state);
-        return true;
+        restore(p, state); return true;
     }
     public void stop() {
-        if (task != null) task.cancel();
-        task = null;
+        if (task != null) task.cancel(); task = null;
         for (var entry : new HashMap<>(returns).entrySet()) {
             Player p = Bukkit.getPlayer(entry.getKey());
             if (p != null && p.isOnline()) restore(p, entry.getValue());
@@ -185,8 +165,7 @@ public final class CinematicManager implements Listener {
         if (camera != null && camera.isValid()) camera.remove();
         if (topBar != null && topBar.isValid()) topBar.remove();
         if (bottomBar != null && bottomBar.isValid()) bottomBar.remove();
-        camera = null; topBar = null; bottomBar = null;
-        playbackFrames = List.of(); lastTitleFrame = -1;
+        camera = null; topBar = null; bottomBar = null; playbackFrames = List.of(); lastTitleFrame = -1;
     }
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         PlayerState state = returns.remove(e.getPlayer().getUniqueId());
