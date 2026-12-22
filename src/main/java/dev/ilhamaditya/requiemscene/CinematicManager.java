@@ -114,6 +114,15 @@ public final class CinematicManager implements Listener {
         }
     }
 
+    public void previewOverlay(Player player) {
+        Component glyph = Component.text(new String(Character.toChars(0xE000))).font(OVERLAY_FONT);
+        player.showTitle(Title.title(glyph, Component.empty(),
+                Title.Times.times(Duration.ZERO, Duration.ofSeconds(5), Duration.ofMillis(250))));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) player.clearTitle();
+        }, 105L);
+    }
+
     private void hideOverlay(Player player) {
         if (player != null && player.isOnline()) player.clearTitle();
     }
