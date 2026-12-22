@@ -44,7 +44,7 @@ public final class SceneFrameManager implements Listener {
             frames.add(new Frame(world,
                     number(map.get("x")), number(map.get("y")), number(map.get("z")),
                     (float) number(map.get("yaw")), (float) number(map.get("pitch")),
-                    Boolean.parseBoolean(String.valueOf(map.getOrDefault("cut", false)))));
+                    Boolean.parseBoolean(String.valueOf(map.get("cut") == null ? false : map.get("cut")) )));
         }
     }
 
