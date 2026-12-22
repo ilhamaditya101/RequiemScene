@@ -67,7 +67,6 @@ public final class CinematicManager implements Listener {
             e.setCanPickupItems(false);
         });
 
-        returns.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             returns.put(p.getUniqueId(), new PlayerState(p.getLocation().clone(), p.getGameMode(),
                     p.getAllowFlight(), p.isFlying(), p.getWalkSpeed(), p.getFlySpeed(),
