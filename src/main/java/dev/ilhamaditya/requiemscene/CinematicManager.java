@@ -40,7 +40,7 @@ public final class CinematicManager implements Listener {
 
     public boolean running() { return starting || ending || task != null; }
 
-    public void start() {
+    public void start(Player initiator) {
         if (running()) return;
         List<SceneFrameManager.Frame> frames = new ArrayList<>(plugin.frames().frames());
         if (frames.size() < 2) throw new IllegalStateException("Minimal buat 2 keyframe.");
@@ -52,6 +52,10 @@ public final class CinematicManager implements Listener {
                 throw new IllegalStateException("Semua keyframe harus berada di world yang sama.");
         }
 
+        Location opening = initiator != null ? initiator.getLocation().clone() :
+                (!Bukkit.getOnlinePlayers().isEmpty() ? Bukkit.getOnlinePlayers().iterator().next().getLocation().clone() : first.clone());
+        if (!opening.getWorld().equals(first.getWorld())) opening = first.clone();
+
         playbackFrames = frames;
         starting = true;
         ending = false;
@@ -60,7 +64,7 @@ public final class CinematicManager implements Listener {
         segment = segmentTick = 0;
         lastTitleFrame = -1;
 
-        camera = first.getWorld().spawn(first.clone(), ArmorStand.class, e -> {
+        camera = opening.getWorld().spawn(opening.clone(), ArmorStand.class, e -> {
             e.setInvisible(true); e.setMarker(true); e.setGravity(false);
             e.setInvulnerable(true); e.setSilent(true); e.setCollidable(false);
             e.setPersistent(false); e.setBasePlate(false); e.setArms(false);
@@ -73,12 +77,12 @@ public final class CinematicManager implements Listener {
                     p.getPotionEffect(PotionEffectType.BLINDNESS)));
             p.setFlying(false);
             p.setGameMode(GameMode.SPECTATOR);
-            p.teleport(first);
+            p.teleport(opening);
             p.setSpectatorTarget(camera);
-            p.playSound(first, sound(), 1f, .7f);
+            p.playSound(opening, sound(), 1f, .7f);
         }
 
-        spawnPanels(first);
+        spawnPanels(opening);
         ticksPerSegment = Math.max(1, (int)Math.round(Math.max(.05,
                 plugin.getConfig().getDouble("cutscene.seconds-per-frame", 3.0)) * 20));
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -94,8 +98,8 @@ public final class CinematicManager implements Listener {
                 e.setPersistent(false);
                 e.setInvulnerable(true);
                 e.setSilent(true);
-                e.setTeleportDuration(1);
-                e.setInterpolationDuration(1);
+                e.setTeleportDuration(0);
+                e.setInterpolationDuration(0);
             });
             panels.add(d);
         }
@@ -108,7 +112,7 @@ public final class CinematicManager implements Listener {
         Vector right = new Vector(0, 1, 0).crossProduct(forward).normalize();
         if (right.lengthSquared() < .0001) right = new Vector(1, 0, 0);
         Vector up = forward.clone().crossProduct(right).normalize();
-        Location base = view.clone().add(forward.multiply(.38));
+        Location base = view.clone().add(forward.multiply(.85));
 
         // Wide solid strips create the cinematic letterbox.
         panel(panels.get(0), base.clone().add(up.clone().multiply(.57)), view, 2.4f, .22f, 255);
@@ -183,6 +187,9 @@ public final class CinematicManager implements Listener {
             updatePanels(camera.getLocation());
             if (blinkTick >= Math.max(1, plugin.getConfig().getInt("cutscene.overlay.blink-duration-ticks", 38))) {
                 starting = false;
+                Location first = playbackFrames.get(0).location();
+                camera.teleport(first);
+                updatePanels(first);
                 enterFrame(0);
             }
             return;
