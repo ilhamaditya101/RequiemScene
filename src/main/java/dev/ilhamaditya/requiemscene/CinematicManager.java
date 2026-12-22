@@ -8,6 +8,8 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -28,7 +30,7 @@ public final class CinematicManager implements Listener {
     private BlockDisplay topBar, bottomBar;
     private int segment, segmentTick, ticksPerSegment, lastTitleFrame = -1;
     private List<SceneFrameManager.Frame> playbackFrames = List.of();
-    private record PlayerState(Location location, GameMode gameMode, boolean allowFlight, boolean flying, float walkSpeed, float flySpeed) {}
+    private record PlayerState(Location location, GameMode gameMode, boolean allowFlight, boolean flying, float walkSpeed, float flySpeed, PotionEffect blindness) {}
 
     public CinematicManager(RequiemScene plugin) { this.plugin = plugin; Bukkit.getPluginManager().registerEvents(this, plugin); }
     public boolean running() { return task != null; }
@@ -49,16 +51,42 @@ public final class CinematicManager implements Listener {
         returns.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             returns.put(p.getUniqueId(), new PlayerState(p.getLocation().clone(), p.getGameMode(),
-                    p.getAllowFlight(), p.isFlying(), p.getWalkSpeed(), p.getFlySpeed()));
+                    p.getAllowFlight(), p.isFlying(), p.getWalkSpeed(), p.getFlySpeed(), p.getPotionEffect(PotionEffectType.BLINDNESS)));
             p.setFlying(false); p.setGameMode(GameMode.SPECTATOR); p.teleport(first); p.setSpectatorTarget(camera);
             p.playSound(first, sound(), 1f, .7f);
         }
         segment = 0; segmentTick = 0; lastTitleFrame = -1;
         ticksPerSegment = Math.max(1, (int) Math.round(Math.max(.05,
                 plugin.getConfig().getDouble("cutscene.seconds-per-frame", 3.0)) * 20));
-        enterFrame(0);
-        updateLetterbox();
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        // Two slow eyelid-like blinks before camera movement begins.
+        for (UUID id : returns.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 14, 0, false, false, false));
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!running()) return;
+            for (UUID id : returns.keySet()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) p.removePotionEffect(PotionEffectType.BLINDNESS);
+            }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!running()) return;
+                for (UUID id : returns.keySet()) {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p != null) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 14, 0, false, false, false));
+                }
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (!running()) return;
+                    for (UUID id : returns.keySet()) {
+                        Player p = Bukkit.getPlayer(id);
+                        if (p != null) p.removePotionEffect(PotionEffectType.BLINDNESS);
+                    }
+                    enterFrame(0);
+                    updateLetterbox();
+                    task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+                }, 14L);
+            }, 12L);
+        }, 14L);
     }
 
     private void createLetterbox(Location at) {
@@ -176,5 +204,7 @@ public final class CinematicManager implements Listener {
         p.setSpectatorTarget(null); p.setGameMode(state.gameMode()); p.teleport(state.location());
         p.setWalkSpeed(state.walkSpeed()); p.setFlySpeed(state.flySpeed()); p.setAllowFlight(state.allowFlight());
         if (state.flying() && state.allowFlight()) p.setFlying(true);
+        p.removePotionEffect(PotionEffectType.BLINDNESS);
+        if (state.blindness() != null) p.addPotionEffect(state.blindness());
     }
 }
