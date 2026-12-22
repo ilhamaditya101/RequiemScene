@@ -77,7 +77,10 @@ public final class CinematicManager implements Listener {
     }
 
     private void updateLetterbox() { /* Overlay is rendered by the client resource pack. */ }
-    private void destroyLetterbox(Player player) { player.clearTitle(); }
+    private void destroyLetterbox(Player player) {
+        player.clearTitle();
+        player.sendActionBar(Component.empty());
+    }
 
     private Sound sound() {
         try { return Sound.valueOf(plugin.getConfig().getString("cutscene.sound", "BLOCK_BEACON_ACTIVATE")); }
@@ -88,11 +91,11 @@ public final class CinematicManager implements Listener {
         lastTitleFrame = index;
         var frame = playbackFrames.get(index);
         if (frame.text() == null || frame.text().isBlank()) return;
-        Component title = Component.text("\uE000").font(Key.key("requiemscene", "cinematic"));
-        Title.Times times = Title.Times.times(Duration.ofMillis(150), Duration.ofMinutes(10), Duration.ZERO);
+        // Keep the cinematic overlay title untouched. Frame captions use the action bar
+        // so repeated title packets cannot leave stacked bitmap glyphs on screen.
         for (UUID id : new ArrayList<>(returns.keySet())) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null) p.showTitle(Title.title(title, LEGACY.deserialize(frame.text()), times));
+            if (p != null) p.sendActionBar(LEGACY.deserialize(frame.text()));
         }
     }
     private void tick() {
@@ -133,7 +136,6 @@ public final class CinematicManager implements Listener {
     public boolean stop(Player p) {
         PlayerState state = returns.remove(p.getUniqueId());
         if (state == null) return false;
-        showOverlay(p, "\uE002");
         int fadeTicks = Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16));
         Bukkit.getScheduler().runTaskLater(plugin, () -> { destroyLetterbox(p); restore(p, state); }, fadeTicks);
         return true;
@@ -144,10 +146,6 @@ public final class CinematicManager implements Listener {
         ending = true;
         if (task != null) task.cancel();
         task = null;
-        for (UUID id : returns.keySet()) {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null && p.isOnline()) showOverlay(p, "\uE002");
-        }
         int fadeTicks = Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16));
         if (!plugin.isEnabled()) cleanupStop();
         else Bukkit.getScheduler().runTaskLater(plugin, this::cleanupStop, fadeTicks);
