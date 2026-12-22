@@ -26,7 +26,7 @@ def bars(thickness, alpha=255):
 save("overlay", bars(6))
 
 # Two slow eyelid-like blinks, represented by eight animation frames.
-blink_thickness = [6, 14, 26, 32, 26, 14, 6, 6]
+blink_thickness = [6, 20, 32, 20, 6, 20, 32, 6]
 for i, t in enumerate(blink_thickness):
     save(f"blink_{i}", bars(t))
 
@@ -36,7 +36,7 @@ for i in range(8):
     save(f"fade_{i}", lambda d, a=alpha: d.rectangle((0,0,W-1,H-1), fill=(0,0,0,a)))
 
 providers = []
-providers.append({"type":"bitmap","file":"requiemscene:font/overlay.png","ascent":32,"height":256,"chars":["\uE000"]})
+providers.append({"type":"bitmap","file":"requiemscene:font/overlay.png","ascent":32,"height":64,"chars":["\uE000"]})
 for i in range(8):
     providers.append({"type":"bitmap","file":f"requiemscene:font/blink_{i}.png","ascent":128,"height":256,"chars":[chr(0xE001+i)]})
 for i in range(8):
