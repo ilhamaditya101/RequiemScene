@@ -6,8 +6,10 @@ depend: [packetevents]
 commands:
   rc:
     description: RequiemScene cinematic and camera editor
-    usage: /rc <set|spawn|remove|item|frames|preview|stop|reload>
-    permission: requiemscene.admin
+    usage: /rc <set|spawn [material]|remove|reset|frame|item|frames|preview|stop|reload>
 permissions:
   requiemscene.admin:
     default: op
+  requiemscene.stop.me:
+    description: Allows a player to leave the cutscene for themselves
+    default: true
