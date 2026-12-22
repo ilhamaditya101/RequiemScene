@@ -14,18 +14,16 @@ activation:
     AMETHYST_SHARD: 16
     FLINT_AND_STEEL: 1
 
+scene:
+  # Automatically saved when using the Scene Camera Tool or Camera Change Tool.
+  frames: []
+
 cutscene:
   enabled: true
-  duration-seconds: 18
+  seconds-per-frame: 3.0
   title: "&5&lETERNAL CRYSTAL"
   subtitle: "&dThe ancient power awakens..."
   sound: BLOCK_BEACON_ACTIVATE
-  camera:
-    type: spectator-entity
-    orbit-radius-start: 9.0
-    orbit-radius-end: 5.5
-    zoom-radius-end: 2.8
-    rise-height-end: 9.0
 
 event:
   cooldown-seconds: 86400
