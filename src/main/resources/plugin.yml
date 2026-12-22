@@ -2,7 +2,6 @@ name: RequiemScene
 version: 1.0.0
 main: dev.ilhamaditya.requiemscene.RequiemScene
 api-version: '1.21'
-depend: [packetevents]
 commands:
   rc:
     description: RequiemScene cinematic and camera editor
