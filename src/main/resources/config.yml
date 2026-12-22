@@ -1,0 +1,30 @@
+crystal:
+  world: world
+  x: 0.5
+  y: 100.0
+  z: 0.5
+  material: AMETHYST_BLOCK
+  bob-height: 0.18
+  bob-speed: 0.08
+  rotation-speed: 2.0
+  particle: PORTAL
+activation:
+  required-items:
+    AMETHYST_SHARD: 16
+    FLINT_AND_STEEL: 1
+cutscene:
+  enabled: true
+  duration-seconds: 18
+  staging:
+    world: world
+    x: 0.5
+    y: 100.0
+    z: 8.5
+    yaw: 180
+    pitch: 12
+  freeze-players: true
+  title: "&5&lETERNAL CRYSTAL"
+  subtitle: "&dThe ancient power awakens..."
+  sound: BLOCK_BEACON_ACTIVATE
+event:
+  cooldown-seconds: 86400
