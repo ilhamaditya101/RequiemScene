@@ -4,6 +4,7 @@ crystal:
   y: 100.0
   z: 0.5
   material: AMETHYST_BLOCK
+  name-tag: "&5&lETERNAL CRYSTAL"
   bob-height: 0.18
   bob-speed: 0.08
   rotation-speed: 2.0
@@ -15,7 +16,6 @@ activation:
     FLINT_AND_STEEL: 1
 
 scene:
-  # Automatically saved when using the Scene Camera Tool or Camera Change Tool.
   frames: []
 
 cutscene:
