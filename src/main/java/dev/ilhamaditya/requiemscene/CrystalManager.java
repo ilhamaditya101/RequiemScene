@@ -38,7 +38,7 @@ public final class CrystalManager {
         display = loc.getWorld().spawn(loc, BlockDisplay.class, e -> {
             e.setBlock(blockMaterial.createBlockData());
             e.setBillboard(Display.Billboard.FIXED);
-            e.setPersistent(true);
+            e.setPersistent(false);
             e.setInvulnerable(true);
             e.setTeleportDuration(1);
             e.setInterpolationDuration(1);
@@ -54,7 +54,7 @@ public final class CrystalManager {
                 e.setSeeThrough(false);
                 e.setShadowed(true);
                 e.setDefaultBackground(false);
-                e.setPersistent(true);
+                e.setPersistent(false);
                 e.setTransformation(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 1, 0),
                         new Vector3f(tagScale, tagScale, tagScale), new AxisAngle4f(0, 0, 1, 0)));
             });
