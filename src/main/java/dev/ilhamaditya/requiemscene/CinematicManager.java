@@ -117,7 +117,7 @@ public final class CinematicManager implements Listener {
                 new EntityData<>(11, EntityDataTypes.VECTOR3F, new Vector3f(0f, 0f, 0f)),
                 new EntityData<>(12, EntityDataTypes.VECTOR3F, new Vector3f(width, height, depth)),
                 new EntityData<>(15, EntityDataTypes.BYTE, (byte) 0),
-                new EntityData<>(23, EntityDataTypes.BLOCK_STATE, state)
+                new EntityData<>(23, EntityDataTypes.BLOCK_STATE, state.getGlobalId())
         );
         sendSpawn(player, topId, view, metadata);
         sendSpawn(player, bottomId, view, metadata);
