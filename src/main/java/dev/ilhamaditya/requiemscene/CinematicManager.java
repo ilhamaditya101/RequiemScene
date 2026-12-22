@@ -26,6 +26,7 @@ public final class CinematicManager implements Listener {
     private final RequiemScene plugin;
     private final Map<UUID, PlayerState> returns = new HashMap<>();
     private BukkitTask task;
+    private boolean starting;
     private ArmorStand camera;
     private BlockDisplay topBar, bottomBar;
     private int segment, segmentTick, ticksPerSegment, lastTitleFrame = -1;
@@ -33,10 +34,11 @@ public final class CinematicManager implements Listener {
     private record PlayerState(Location location, GameMode gameMode, boolean allowFlight, boolean flying, float walkSpeed, float flySpeed, PotionEffect blindness) {}
 
     public CinematicManager(RequiemScene plugin) { this.plugin = plugin; Bukkit.getPluginManager().registerEvents(this, plugin); }
-    public boolean running() { return task != null; }
+    public boolean running() { return starting || task != null; }
 
     public void start() {
         if (running()) return;
+        starting = true;
         playbackFrames = new ArrayList<>(plugin.frames().frames());
         if (playbackFrames.size() < 2) throw new IllegalStateException("Minimal buat 2 keyframe.");
         Location first = playbackFrames.get(0).location();
@@ -81,6 +83,7 @@ public final class CinematicManager implements Listener {
                         Player p = Bukkit.getPlayer(id);
                         if (p != null) p.removePotionEffect(PotionEffectType.BLINDNESS);
                     }
+                    starting = false;
                     enterFrame(0);
                     updateLetterbox();
                     task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -184,6 +187,7 @@ public final class CinematicManager implements Listener {
         restore(p, state); return true;
     }
     public void stop() {
+        starting = false;
         if (task != null) task.cancel(); task = null;
         for (var entry : new HashMap<>(returns).entrySet()) {
             Player p = Bukkit.getPlayer(entry.getKey());
