@@ -27,6 +27,14 @@ cutscene:
   title: "&5&lETERNAL CRYSTAL"
   subtitle: "&dThe ancient power awakens..."
   sound: BLOCK_BEACON_ACTIVATE
+  letterbox:
+    enabled: true
+    material: BLACK_CONCRETE
+    width: 8.0
+    height: 0.55
+    depth: 0.04
+    distance: 2.0
+    vertical-offset: 1.05
 
 event:
   cooldown-seconds: 86400
