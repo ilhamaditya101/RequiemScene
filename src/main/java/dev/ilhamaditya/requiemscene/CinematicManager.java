@@ -5,8 +5,6 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.BlockDisplay;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -14,11 +12,19 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
-import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
+import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
+import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityMetadata;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityTeleport;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnEntity;
+import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import java.util.*;
 
 public final class CinematicManager implements Listener {
@@ -28,7 +34,8 @@ public final class CinematicManager implements Listener {
     private BukkitTask task;
     private boolean starting;
     private ArmorStand camera;
-    private BlockDisplay topBar, bottomBar;
+    private final Map<UUID, int[]> letterboxEntities = new HashMap<>();
+    private static final AtomicInteger FAKE_ENTITY_IDS = new AtomicInteger(1_500_000_000);
     private int segment, segmentTick, ticksPerSegment, lastTitleFrame = -1;
     private List<SceneFrameManager.Frame> playbackFrames = List.of();
     private record PlayerState(Location location, GameMode gameMode, boolean allowFlight, boolean flying, float walkSpeed, float flySpeed, PotionEffect blindness) {}
@@ -49,12 +56,12 @@ public final class CinematicManager implements Listener {
             e.setSilent(true); e.setCollidable(false); e.setPersistent(false); e.setBasePlate(false);
             e.setArms(false); e.setCanPickupItems(false);
         });
-        createLetterbox(first);
         returns.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             returns.put(p.getUniqueId(), new PlayerState(p.getLocation().clone(), p.getGameMode(),
                     p.getAllowFlight(), p.isFlying(), p.getWalkSpeed(), p.getFlySpeed(), p.getPotionEffect(PotionEffectType.BLINDNESS)));
             p.setFlying(false); p.setGameMode(GameMode.SPECTATOR); p.teleport(first); p.setSpectatorTarget(camera);
+            spawnLetterbox(p, first);
             p.playSound(first, sound(), 1f, .7f);
         }
         segment = 0; segmentTick = 0; lastTitleFrame = -1;
@@ -92,25 +99,46 @@ public final class CinematicManager implements Listener {
         }, 14L);
     }
 
-    private void createLetterbox(Location at) {
+    // Client-only display entities: never spawned into the Bukkit world.
+    private void spawnLetterbox(Player player, Location view) {
         if (!plugin.getConfig().getBoolean("cutscene.letterbox.enabled", true)) return;
         Material material = Material.matchMaterial(plugin.getConfig().getString("cutscene.letterbox.material", "BLACK_CONCRETE"));
         if (material == null || !material.isBlock() || material.isAir()) material = Material.BLACK_CONCRETE;
-        final Material barMaterial = material;
-        topBar = spawnBar(at, barMaterial);
-        bottomBar = spawnBar(at, barMaterial);
+        int topId = FAKE_ENTITY_IDS.getAndIncrement(), bottomId = FAKE_ENTITY_IDS.getAndIncrement();
+        letterboxEntities.put(player.getUniqueId(), new int[]{topId, bottomId});
+        var state = SpigotConversionUtil.fromBukkitBlockData(material.createBlockData());
+        float width = (float) plugin.getConfig().getDouble("cutscene.letterbox.width", 8.0);
+        float height = (float) plugin.getConfig().getDouble("cutscene.letterbox.height", 0.55);
+        float depth = (float) plugin.getConfig().getDouble("cutscene.letterbox.depth", 0.04);
+        List<EntityData<?>> metadata = List.of(
+                new EntityData<>(11, EntityDataTypes.VECTOR3F, new Vector3f(width, height, depth)),
+                new EntityData<>(14, EntityDataTypes.BYTE, (byte) 0),
+                new EntityData<>(22, EntityDataTypes.BLOCK_STATE, state.getGlobalId())
+        );
+        sendSpawn(player, topId, view, metadata);
+        sendSpawn(player, bottomId, view, metadata);
+        updateLetterbox(player, view);
     }
-    private BlockDisplay spawnBar(Location at, Material material) {
-        return at.getWorld().spawn(at, BlockDisplay.class, display -> {
-            display.setBlock(material.createBlockData()); display.setBillboard(Display.Billboard.FIXED);
-            display.setPersistent(false); display.setInvulnerable(true);
-            display.setInterpolationDuration(1); display.setTeleportDuration(1);
-        });
+
+    private void sendSpawn(Player player, int entityId, Location at, List<EntityData<?>> metadata) {
+        PacketEvents.getAPI().getPlayerManager().sendPacket(player, new WrapperPlayServerSpawnEntity(
+                entityId, UUID.randomUUID(), EntityTypes.BLOCK_DISPLAY,
+                SpigotConversionUtil.fromBukkitLocation(at), at.getYaw(), 0, null));
+        PacketEvents.getAPI().getPlayerManager().sendPacket(player, new WrapperPlayServerEntityMetadata(entityId, metadata));
     }
+
     private void updateLetterbox() {
-        if (camera == null || !camera.isValid() || topBar == null || bottomBar == null) return;
-        // ArmorStand camera entity is spawned 1.62 blocks below the actual spectator eye.
+        if (camera == null || !camera.isValid()) return;
         Location view = camera.getLocation().add(0, 1.62, 0);
+        for (UUID id : new ArrayList<>(letterboxEntities.keySet())) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.isOnline()) updateLetterbox(player, view);
+        }
+    }
+
+    private void updateLetterbox(Player player, Location view) {
+        int[] ids = letterboxEntities.get(player.getUniqueId());
+        if (ids == null) return;
         Vector forward = view.getDirection().normalize();
         Vector right = new Vector(Math.cos(Math.toRadians(view.getYaw())), 0,
                 -Math.sin(Math.toRadians(view.getYaw()))).normalize();
@@ -118,18 +146,24 @@ public final class CinematicManager implements Listener {
         if (up.lengthSquared() < 0.001) up = new Vector(0, 1, 0);
         double distance = plugin.getConfig().getDouble("cutscene.letterbox.distance", 2.0);
         double verticalOffset = plugin.getConfig().getDouble("cutscene.letterbox.vertical-offset", 1.05);
-        float width = (float) plugin.getConfig().getDouble("cutscene.letterbox.width", 8.0);
-        float height = (float) plugin.getConfig().getDouble("cutscene.letterbox.height", 0.55);
-        float depth = (float) plugin.getConfig().getDouble("cutscene.letterbox.depth", 0.04);
         Location center = view.clone().add(forward.multiply(distance));
-        positionBar(topBar, center.clone().add(up.clone().multiply(verticalOffset)), view, width, height, depth);
-        positionBar(bottomBar, center.clone().subtract(up.multiply(verticalOffset)), view, width, height, depth);
+        Location top = center.clone().add(up.clone().multiply(verticalOffset));
+        Location bottom = center.clone().subtract(up.multiply(verticalOffset));
+        teleportFake(player, ids[0], top, view);
+        teleportFake(player, ids[1], bottom, view);
     }
-    private void positionBar(BlockDisplay bar, Location at, Location view, float width, float height, float depth) {
-        bar.teleport(at); bar.setRotation(view.getYaw(), view.getPitch());
-        bar.setTransformation(new Transformation(new Vector3f(-width / 2f, -height / 2f, -depth / 2f),
-                new AxisAngle4f(0, 0, 1, 0), new Vector3f(width, height, depth), new AxisAngle4f(0, 0, 1, 0)));
+
+    private void teleportFake(Player player, int entityId, Location at, Location view) {
+        at.setYaw(view.getYaw()); at.setPitch(view.getPitch());
+        PacketEvents.getAPI().getPlayerManager().sendPacket(player, new WrapperPlayServerEntityTeleport(
+                entityId, SpigotConversionUtil.fromBukkitLocation(at), false));
     }
+
+    private void destroyLetterbox(Player player) {
+        int[] ids = letterboxEntities.remove(player.getUniqueId());
+        if (ids != null) PacketEvents.getAPI().getPlayerManager().sendPacket(player, new WrapperPlayServerDestroyEntities(ids));
+    }
+
     private Sound sound() {
         try { return Sound.valueOf(plugin.getConfig().getString("cutscene.sound", "BLOCK_BEACON_ACTIVATE")); }
         catch (IllegalArgumentException ex) { return Sound.BLOCK_BEACON_ACTIVATE; }
@@ -184,24 +218,23 @@ public final class CinematicManager implements Listener {
     public boolean stop(Player p) {
         PlayerState state = returns.remove(p.getUniqueId());
         if (state == null) return false;
-        restore(p, state); return true;
+        destroyLetterbox(p); restore(p, state); return true;
     }
     public void stop() {
         starting = false;
         if (task != null) task.cancel(); task = null;
         for (var entry : new HashMap<>(returns).entrySet()) {
             Player p = Bukkit.getPlayer(entry.getKey());
-            if (p != null && p.isOnline()) restore(p, entry.getValue());
+            if (p != null && p.isOnline()) { destroyLetterbox(p); restore(p, entry.getValue()); }
             returns.remove(entry.getKey());
         }
+        for (UUID id : new ArrayList<>(letterboxEntities.keySet())) { Player p = Bukkit.getPlayer(id); if (p != null) destroyLetterbox(p); }
         if (camera != null && camera.isValid()) camera.remove();
-        if (topBar != null && topBar.isValid()) topBar.remove();
-        if (bottomBar != null && bottomBar.isValid()) bottomBar.remove();
-        camera = null; topBar = null; bottomBar = null; playbackFrames = List.of(); lastTitleFrame = -1;
+        camera = null; playbackFrames = List.of(); lastTitleFrame = -1;
     }
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         PlayerState state = returns.remove(e.getPlayer().getUniqueId());
-        if (state != null) Bukkit.getScheduler().runTask(plugin, () -> restore(e.getPlayer(), state));
+        if (state != null) { destroyLetterbox(e.getPlayer()); Bukkit.getScheduler().runTask(plugin, () -> restore(e.getPlayer(), state)); }
     }
     private void restore(Player p, PlayerState state) {
         if (!p.isOnline()) return;
