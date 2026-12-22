@@ -74,6 +74,11 @@ public final class EternalCrystalCommand implements CommandExecutor {
                                 (f.text().isEmpty()?"":ChatColor.WHITE+" | Title: "+f.text()));
                     }
                 }
+                case "overlay" -> {
+                    if (!(sender instanceof Player p)) { sender.sendMessage("Command ini hanya untuk player."); return true; }
+                    plugin.cinematic().previewOverlay(p);
+                    p.sendMessage(ChatColor.GREEN + "Preview overlay dikirim. Pastikan resource pack RequiemScene aktif.");
+                }
                 case "preview", "start" -> { plugin.cinematic().start(sender instanceof Player p ? p : null); sender.sendMessage(plugin.message("event-started")); }
                 case "stop" -> { plugin.cinematic().stop(); sender.sendMessage(plugin.message("event-stopped")); }
                 case "reload" -> { plugin.reloadConfig(); plugin.frames().load(); plugin.crystal().spawn(); sender.sendMessage(plugin.message("reloaded")); }
