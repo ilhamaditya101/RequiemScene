@@ -11,7 +11,7 @@ os.makedirs(FONT, exist_ok=True)
 # produces a 1024x448 HUD surface, large enough for common widescreen/mobile
 # viewports without using a world-space display entity.
 W, H = 256, 112
-NORMAL_BAR = 4
+NORMAL_BAR = 10
 
 def save(name, draw_fn):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
