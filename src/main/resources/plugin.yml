@@ -4,9 +4,9 @@ main: dev.ilhamaditya.requiemscene.RequiemScene
 api-version: '1.21'
 depend: [packetevents]
 commands:
-  ec:
-    description: Eternal Crystal administration
-    usage: /ec <set|spawn|remove|preview|start|stop|reload>
+  rc:
+    description: RequiemScene cinematic and camera editor
+    usage: /rc <set|spawn|remove|item|frames|preview|stop|reload>
     permission: requiemscene.admin
 permissions:
   requiemscene.admin:
