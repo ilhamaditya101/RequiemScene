@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.entity.*;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -20,10 +21,9 @@ import java.util.*;
 
 public final class CinematicManager implements Listener {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
-    private static final String PANEL_TEXT = " ".repeat(180);
     private final RequiemScene plugin;
     private final Map<UUID, PlayerState> returns = new HashMap<>();
-    private final List<TextDisplay> panels = new ArrayList<>();
+    private final List<ItemDisplay> panels = new ArrayList<>();
     private BukkitTask task;
     private ArmorStand camera;
     private boolean starting, ending;
@@ -87,16 +87,13 @@ public final class CinematicManager implements Listener {
     private void spawnPanels(Location at) {
         removePanels();
         for (int i = 0; i < 5; i++) {
-            TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, e -> {
-                e.text(Component.text(PANEL_TEXT));
+            ItemDisplay d = at.getWorld().spawn(at, ItemDisplay.class, e -> {
+                e.setItemStack(new ItemStack(Material.BLACK_CONCRETE));
+                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 e.setBillboard(Display.Billboard.FIXED);
-                e.setAlignment(TextDisplay.TextAlignment.CENTER);
-                e.setLineWidth(2000);
-                e.setDefaultBackground(false);
-                e.setBackgroundColor(Color.fromARGB(255, 0, 0, 0));
-                e.setShadowed(false);
-                e.setSeeThrough(true);
                 e.setPersistent(false);
+                e.setInvulnerable(true);
+                e.setSilent(true);
                 e.setTeleportDuration(1);
                 e.setInterpolationDuration(1);
             });
@@ -113,21 +110,27 @@ public final class CinematicManager implements Listener {
         Vector up = forward.clone().crossProduct(right).normalize();
         Location base = view.clone().add(forward.multiply(.38));
 
-        panel(panels.get(0), base.clone().add(up.clone().multiply(.36)), view, .055f, .24f, 255);
-        panel(panels.get(1), base.clone().subtract(up.clone().multiply(.36)), view, .055f, .24f, 255);
+        // Wide solid strips create the cinematic letterbox.
+        panel(panels.get(0), base.clone().add(up.clone().multiply(.57)), view, 2.4f, .22f, 255);
+        panel(panels.get(1), base.clone().subtract(up.clone().multiply(.57)), view, 2.4f, .22f, 255);
 
-        int duration = Math.max(1, plugin.getConfig().getInt("cutscene.overlay.blink-duration-ticks", 38));
-        double phase = Math.min(1.0, (double)blinkTick / duration);
-        double local = (phase * 2) % 1;
-        double closed = phase >= 1 ? 0 : local < .34 ? smooth(local / .34)
-                : local < .46 ? 1 : 1 - smooth((local - .46) / .54);
-        double offset = .72 * (1 - closed);
-        panel(panels.get(2), base.clone().add(up.clone().multiply(offset)), view, .055f, 1.25f, 255);
-        panel(panels.get(3), base.clone().subtract(up.clone().multiply(offset)), view, .055f, 1.25f, 255);
+        int duration = Math.max(2, plugin.getConfig().getInt("cutscene.overlay.blink-duration-ticks", 38));
+        double progress = Math.min(1.0, (double) blinkTick / duration);
+        double blinkPhase = progress * 2.0;
+        double local = blinkPhase - Math.floor(blinkPhase);
+        double closed;
+        if (progress >= 1.0) closed = 0.0;
+        else if (local < .38) closed = smooth(local / .38);
+        else if (local < .48) closed = 1.0;
+        else closed = 1.0 - smooth((local - .48) / .52);
+        double offset = 1.0 * (1.0 - closed);
+        panel(panels.get(2), base.clone().add(up.clone().multiply(offset)), view, 2.4f, 1.2f, 255);
+        panel(panels.get(3), base.clone().subtract(up.clone().multiply(offset)), view, 2.4f, 1.2f, 255);
 
+        // A solid item model cannot do true alpha blending; this is a closing iris transition.
         int fadeDuration = Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16));
-        int alpha = fadeTick < 0 ? 0 : Math.min(255, fadeTick * 255 / fadeDuration);
-        panel(panels.get(4), base, view, .11f, 2.5f, alpha);
+        float fadeScale = fadeTick < 0 ? .001f : Math.max(.001f, Math.min(2.4f, 2.4f * fadeTick / fadeDuration));
+        panel(panels.get(4), base, view, fadeScale, fadeScale * .72f, 255);
     }
 
     private double smooth(double t) {
@@ -135,17 +138,17 @@ public final class CinematicManager implements Listener {
         return t * t * (3 - 2 * t);
     }
 
-    private void panel(TextDisplay d, Location loc, Location view, float sx, float sy, int alpha) {
+    private void panel(ItemDisplay d, Location loc, Location view, float sx, float sy, int alpha) {
         if (!d.isValid()) return;
+        loc.setYaw(view.getYaw());
+        loc.setPitch(view.getPitch());
         d.teleport(loc);
-        d.setRotation(view.getYaw(), view.getPitch());
-        d.setBackgroundColor(Color.fromARGB(alpha, 0, 0, 0));
         d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                new Vector3f(sx, sy, .01f), new Quaternionf()));
+                new Vector3f(sx, sy, .015f), new Quaternionf()));
     }
 
     private void removePanels() {
-        for (TextDisplay d : panels) if (d.isValid()) d.remove();
+        for (ItemDisplay d : panels) if (d.isValid()) d.remove();
         panels.clear();
     }
 
