@@ -41,10 +41,11 @@ public final class SceneFrameManager implements Listener {
             Object worldValue = map.get("world");
             if (worldValue == null) continue;
             String world = String.valueOf(worldValue);
+            Object cutValue = map.get("cut");
+            boolean cut = cutValue != null && Boolean.parseBoolean(String.valueOf(cutValue));
             frames.add(new Frame(world,
                     number(map.get("x")), number(map.get("y")), number(map.get("z")),
-                    (float) number(map.get("yaw")), (float) number(map.get("pitch")),
-                    Boolean.parseBoolean(String.valueOf(map.get("cut") == null ? false : map.get("cut")) )));
+                    (float) number(map.get("yaw")), (float) number(map.get("pitch")), cut));
         }
     }
 
