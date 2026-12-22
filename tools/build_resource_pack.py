@@ -22,11 +22,11 @@ def bars(thickness, alpha=255):
             d.rectangle((0, max(H//2, H-thickness), W, H-1), fill=(0,0,0,alpha))
     return draw
 
-# Normal cinematic letterbox.
-save("overlay", bars(6))
+# Thin normal cinematic letterbox: 3 source pixels, approximately half the previous thickness.
+save("overlay", bars(3))
 
 # Two slow eyelid-like blinks, represented by eight animation frames.
-blink_thickness = [6, 20, 32, 20, 6, 20, 32, 6]
+blink_thickness = [3, 10, 16, 10, 3, 10, 16, 3]
 for i, t in enumerate(blink_thickness):
     save(f"blink_{i}", bars(t))
 
@@ -36,11 +36,11 @@ for i in range(8):
     save(f"fade_{i}", lambda d, a=alpha: d.rectangle((0,0,W-1,H-1), fill=(0,0,0,a)))
 
 providers = []
-providers.append({"type":"bitmap","file":"requiemscene:font/overlay.png","ascent":32,"height":64,"chars":["\uE000"]})
+providers.append({"type":"bitmap","file":"requiemscene:font/overlay.png","ascent":32,"height":64,"chars":["\\uE000"]})
 for i in range(8):
-    providers.append({"type":"bitmap","file":f"requiemscene:font/blink_{i}.png","ascent":128,"height":256,"chars":[chr(0xE001+i)]})
+    providers.append({"type":"bitmap","file":f"requiemscene:font/blink_{i}.png","ascent":32,"height":64,"chars":[chr(0xE001+i)]})
 for i in range(8):
-    providers.append({"type":"bitmap","file":f"requiemscene:font/fade_{i}.png","ascent":128,"height":256,"chars":[chr(0xE009+i)]})
+    providers.append({"type":"bitmap","file":f"requiemscene:font/fade_{i}.png","ascent":32,"height":64,"chars":[chr(0xE009+i)]})
 with open(os.path.join(FONT, "overlay.json"), "w", encoding="utf-8") as f:
     json.dump({"providers":providers}, f, ensure_ascii=False, indent=2)
 
