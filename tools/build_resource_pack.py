@@ -40,7 +40,7 @@ for i in range(8):
     save(f"fade_{i}", lambda d, a=alpha: d.rectangle((0, 0, W - 1, H - 1), fill=(0, 0, 0, a)))
 
 providers = []
-providers.append({"type": "bitmap", "file": "requiemscene:font/overlay.png", "ascent": H // 2, "height": H, "chars": ["\\uE000"]})
+providers.append({"type": "bitmap", "file": "requiemscene:font/overlay.png", "ascent": H // 2, "height": H, "chars": [chr(0xE000)]})
 for i in range(8):
     providers.append({"type": "bitmap", "file": f"requiemscene:font/blink_{i}.png", "ascent": H // 2, "height": H, "chars": [chr(0xE001 + i)]})
 for i in range(8):
