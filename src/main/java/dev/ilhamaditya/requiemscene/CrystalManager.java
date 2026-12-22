@@ -1,6 +1,5 @@
 package dev.ilhamaditya.requiemscene;
 
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.entity.BlockDisplay;
@@ -46,7 +45,7 @@ public final class CrystalManager {
         });
 
         String tag = plugin.getConfig().getString("crystal.name-tag", "&5&lETERNAL CRYSTAL");
-        double tagHeight = plugin.getConfig().getDouble("crystal.name-tag-height", 1.8);
+        double tagHeight = plugin.getConfig().getDouble("crystal.name-tag-height", 2.2);
         float tagScale = (float) plugin.getConfig().getDouble("crystal.name-tag-scale", 1.0);
         if (tag != null && !tag.isBlank()) {
             nameTag = loc.getWorld().spawn(loc.clone().add(0.5, tagHeight, 0.5), TextDisplay.class, e -> {
@@ -72,17 +71,15 @@ public final class CrystalManager {
             float degreesPerSecond = (float) plugin.getConfig().getDouble("crystal.rotation-speed", 20.0);
             float angle = (float) Math.toRadians(elapsed * degreesPerSecond);
 
-            // Rotate and scale around the block's geometric center, not its corner.
+            // Keep the enlarged block rotating around its geometric center.
             Quaternionf rotation = new Quaternionf().rotateY(angle);
             Vector3f centerOffset = new Vector3f(0.5f * scale, 0.5f * scale, 0.5f * scale);
             rotation.transform(centerOffset);
             Vector3f translation = new Vector3f(0.5f, 0.5f, 0.5f).sub(centerOffset);
             display.setTransformation(new Transformation(translation, rotation,
-                    new Vector3f(scale, scale, scale), new AxisAngle4f(0, 0, 1, 0)));
+                    new Vector3f(scale, scale, scale), new Quaternionf()));
 
-            if (nameTag != null && nameTag.isValid()) {
-                nameTag.teleport(loc.clone().add(0.5, tagHeight + bob, 0.5));
-            }
+            if (nameTag != null && nameTag.isValid()) nameTag.teleport(loc.clone().add(0.5, tagHeight + bob, 0.5));
             String particleName = plugin.getConfig().getString("crystal.particle", "PORTAL");
             try {
                 Particle particle = Particle.valueOf(particleName.toUpperCase());
