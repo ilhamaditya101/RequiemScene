@@ -5,11 +5,17 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.*;
 
@@ -19,6 +25,7 @@ public final class CinematicManager implements Listener {
     private final Map<UUID, PlayerState> returns = new HashMap<>();
     private BukkitTask task;
     private ArmorStand camera;
+    private BlockDisplay topBar, bottomBar;
     private int segment, segmentTick, ticksPerSegment, lastTitleFrame = -1;
     private List<SceneFrameManager.Frame> playbackFrames = List.of();
     private record PlayerState(Location location, GameMode gameMode, boolean allowFlight, boolean flying, float walkSpeed, float flySpeed) {}
@@ -39,6 +46,7 @@ public final class CinematicManager implements Listener {
             e.setSilent(true); e.setCollidable(false); e.setPersistent(false); e.setBasePlate(false);
             e.setArms(false); e.setCanPickupItems(false);
         });
+        createLetterbox(first);
         returns.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             returns.put(p.getUniqueId(), new PlayerState(p.getLocation().clone(), p.getGameMode(),
@@ -50,7 +58,55 @@ public final class CinematicManager implements Listener {
         ticksPerSegment = Math.max(1, (int) Math.round(Math.max(.05,
                 plugin.getConfig().getDouble("cutscene.seconds-per-frame", 3.0)) * 20));
         enterFrame(0);
+        updateLetterbox();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private void createLetterbox(Location at) {
+        if (!plugin.getConfig().getBoolean("cutscene.letterbox.enabled", true)) return;
+        Material material = Material.matchMaterial(plugin.getConfig().getString("cutscene.letterbox.material", "BLACK_CONCRETE"));
+        if (material == null || !material.isBlock() || material.isAir()) material = Material.BLACK_CONCRETE;
+        final Material barMaterial = material;
+        topBar = spawnBar(at, barMaterial);
+        bottomBar = spawnBar(at, barMaterial);
+    }
+
+    private BlockDisplay spawnBar(Location at, Material material) {
+        return at.getWorld().spawn(at, BlockDisplay.class, display -> {
+            display.setBlock(material.createBlockData());
+            display.setBillboard(Display.Billboard.FIXED);
+            display.setPersistent(false);
+            display.setInvulnerable(true);
+            display.setInterpolationDuration(1);
+            display.setTeleportDuration(1);
+        });
+    }
+
+    private void updateLetterbox() {
+        if (camera == null || !camera.isValid() || topBar == null || bottomBar == null) return;
+        Location view = camera.getLocation();
+        Vector forward = view.getDirection().normalize();
+        Vector right = new Vector(Math.cos(Math.toRadians(view.getYaw())), 0,
+                -Math.sin(Math.toRadians(view.getYaw()))).normalize();
+        Vector up = forward.clone().crossProduct(right).normalize();
+        if (up.lengthSquared() < 0.001) up = new Vector(0, 1, 0);
+
+        double distance = plugin.getConfig().getDouble("cutscene.letterbox.distance", 2.0);
+        double verticalOffset = plugin.getConfig().getDouble("cutscene.letterbox.vertical-offset", 1.05);
+        float width = (float) plugin.getConfig().getDouble("cutscene.letterbox.width", 8.0);
+        float height = (float) plugin.getConfig().getDouble("cutscene.letterbox.height", 0.55);
+        float depth = (float) plugin.getConfig().getDouble("cutscene.letterbox.depth", 0.04);
+
+        Location center = view.clone().add(forward.multiply(distance));
+        positionBar(topBar, center.clone().add(up.clone().multiply(verticalOffset)), view, width, height, depth);
+        positionBar(bottomBar, center.clone().subtract(up.multiply(verticalOffset)), view, width, height, depth);
+    }
+
+    private void positionBar(BlockDisplay bar, Location at, Location view, float width, float height, float depth) {
+        bar.teleport(at);
+        bar.setRotation(view.getYaw(), view.getPitch());
+        bar.setTransformation(new Transformation(new Vector3f(-width / 2f, -height / 2f, -depth / 2f),
+                new AxisAngle4f(0, 0, 1, 0), new Vector3f(width, height, depth), new AxisAngle4f(0, 0, 1, 0)));
     }
 
     private Sound sound() {
@@ -73,8 +129,6 @@ public final class CinematicManager implements Listener {
 
     private void tick() {
         if (camera == null || !camera.isValid()) { stop(); return; }
-
-        // A CUT frame is a teleport, not a timed segment. Advance immediately to the next segment.
         while (segment < playbackFrames.size() - 1 && playbackFrames.get(segment + 1).cut()) {
             SceneFrameManager.Frame cutFrame = playbackFrames.get(segment + 1);
             camera.teleport(cutFrame.location().clone().subtract(0, 1.62, 0));
@@ -82,12 +136,11 @@ public final class CinematicManager implements Listener {
             segmentTick = 0;
             enterFrame(segment);
         }
-
         if (segment >= playbackFrames.size() - 1) { stop(); return; }
         Location next = interpolate(segment, Math.min(1.0, (double) segmentTick / ticksPerSegment));
         camera.teleport(next.subtract(0, 1.62, 0));
         if (segmentTick == 0) enterFrame(segment);
-
+        updateLetterbox();
         segmentTick++;
         if (segmentTick > ticksPerSegment) {
             segment++;
@@ -130,7 +183,10 @@ public final class CinematicManager implements Listener {
             returns.remove(entry.getKey());
         }
         if (camera != null && camera.isValid()) camera.remove();
-        camera = null; playbackFrames = List.of(); lastTitleFrame = -1;
+        if (topBar != null && topBar.isValid()) topBar.remove();
+        if (bottomBar != null && bottomBar.isValid()) bottomBar.remove();
+        camera = null; topBar = null; bottomBar = null;
+        playbackFrames = List.of(); lastTitleFrame = -1;
     }
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         PlayerState state = returns.remove(e.getPlayer().getUniqueId());
