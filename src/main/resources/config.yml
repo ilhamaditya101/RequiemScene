@@ -13,23 +13,12 @@ crystal:
   name-tag-scale: 1.0
   particle: PORTAL
 
-activation:
-  required-items:
-    AMETHYST_SHARD: 16
-    FLINT_AND_STEEL: 1
-
 scene:
   frames: []
 
 cutscene:
-  enabled: true
   seconds-per-frame: 3.0
-  title: "&5&lETERNAL CRYSTAL"
-  subtitle: "&dThe ancient power awakens..."
   sound: BLOCK_BEACON_ACTIVATE
   overlay:
     blink-duration-ticks: 38
     fade-duration-ticks: 16
-
-event:
-  cooldown-seconds: 86400
