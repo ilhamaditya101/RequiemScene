@@ -1,4 +1,4 @@
-name: Build RequiemScene
+name: Build RequiemScene # publishes plugin and manual resource pack
 
 on:
   push:
