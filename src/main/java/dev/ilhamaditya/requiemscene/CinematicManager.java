@@ -2,9 +2,11 @@ package dev.ilhamaditya.requiemscene;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.title.Title;
+import java.time.Duration;
 import org.bukkit.*;
 import org.bukkit.entity.*;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -12,10 +14,6 @@ import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
-import org.bukkit.util.Vector;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.*;
 
@@ -23,8 +21,7 @@ public final class CinematicManager implements Listener {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
     private final RequiemScene plugin;
     private final Map<UUID, PlayerState> returns = new HashMap<>();
-    private final List<ItemDisplay> panels = new ArrayList<>();
-    private BukkitTask task;
+        private BukkitTask task;
     private ArmorStand camera;
     private boolean starting, ending;
     private int segment, segmentTick, ticksPerSegment, lastTitleFrame = -1, blinkTick, fadeTick;
@@ -82,78 +79,43 @@ public final class CinematicManager implements Listener {
             p.playSound(opening, sound(), 1f, .7f);
         }
 
-        spawnPanels(opening);
+        sendOverlay();
         ticksPerSegment = Math.max(1, (int)Math.round(Math.max(.05,
                 plugin.getConfig().getDouble("cutscene.seconds-per-frame", 3.0)) * 20));
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
-    private void spawnPanels(Location at) {
-        removePanels();
-        for (int i = 0; i < 5; i++) {
-            ItemDisplay d = at.getWorld().spawn(at, ItemDisplay.class, e -> {
-                e.setItemStack(new ItemStack(Material.BLACK_CONCRETE));
-                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                e.setBillboard(Display.Billboard.FIXED);
-                e.setPersistent(false);
-                e.setInvulnerable(true);
-                e.setSilent(true);
-                e.setTeleportDuration(0);
-                e.setInterpolationDuration(0);
-            });
-            panels.add(d);
+    // Screen-space overlay: rendered as a custom-font glyph from the companion resource pack.
+    private static final Key OVERLAY_FONT = Key.key("requiemscene", "overlay");
+    private static final int BLINK_FRAMES = 8;
+    private static final int FADE_FRAMES = 8;
+
+    private int overlayGlyph() {
+        if (starting) {
+            int duration = Math.max(2, plugin.getConfig().getInt("cutscene.overlay.blink-duration-ticks", 38));
+            int frame = Math.min(BLINK_FRAMES - 1, (int) Math.floor((double) blinkTick / duration * BLINK_FRAMES));
+            return 0xE001 + frame;
         }
-        updatePanels(at);
+        if (ending) {
+            int duration = Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16));
+            int frame = Math.min(FADE_FRAMES - 1, (int) Math.floor((double) fadeTick / duration * FADE_FRAMES));
+            return 0xE009 + frame;
+        }
+        return 0xE000;
     }
 
-    private void updatePanels(Location view) {
-        if (panels.size() != 5) return;
-        Vector forward = view.getDirection().normalize();
-        Vector right = new Vector(0, 1, 0).crossProduct(forward).normalize();
-        if (right.lengthSquared() < .0001) right = new Vector(1, 0, 0);
-        Vector up = forward.clone().crossProduct(right).normalize();
-        Location base = view.clone().add(forward.multiply(.85));
-
-        // Wide solid strips create the cinematic letterbox.
-        panel(panels.get(0), base.clone().add(up.clone().multiply(.57)), view, 2.4f, .22f, 255);
-        panel(panels.get(1), base.clone().subtract(up.clone().multiply(.57)), view, 2.4f, .22f, 255);
-
-        int duration = Math.max(2, plugin.getConfig().getInt("cutscene.overlay.blink-duration-ticks", 38));
-        double progress = Math.min(1.0, (double) blinkTick / duration);
-        double blinkPhase = progress * 2.0;
-        double local = blinkPhase - Math.floor(blinkPhase);
-        double closed;
-        if (progress >= 1.0) closed = 0.0;
-        else if (local < .38) closed = smooth(local / .38);
-        else if (local < .48) closed = 1.0;
-        else closed = 1.0 - smooth((local - .48) / .52);
-        double offset = 1.0 * (1.0 - closed);
-        panel(panels.get(2), base.clone().add(up.clone().multiply(offset)), view, 2.4f, 1.2f, 255);
-        panel(panels.get(3), base.clone().subtract(up.clone().multiply(offset)), view, 2.4f, 1.2f, 255);
-
-        // A solid item model cannot do true alpha blending; this is a closing iris transition.
-        int fadeDuration = Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16));
-        float fadeScale = fadeTick < 0 ? .001f : Math.max(.001f, Math.min(2.4f, 2.4f * fadeTick / fadeDuration));
-        panel(panels.get(4), base, view, fadeScale, fadeScale * .72f, 255);
+    private void sendOverlay() {
+        Component glyph = Component.text(new String(Character.toChars(overlayGlyph()))).font(OVERLAY_FONT);
+        Title title = Title.title(glyph, Component.empty(),
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(150), Duration.ZERO));
+        for (UUID id : returns.keySet()) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.isOnline()) player.showTitle(title);
+        }
     }
 
-    private double smooth(double t) {
-        t = Math.max(0, Math.min(1, t));
-        return t * t * (3 - 2 * t);
-    }
-
-    private void panel(ItemDisplay d, Location loc, Location view, float sx, float sy, int alpha) {
-        if (!d.isValid()) return;
-        loc.setYaw(view.getYaw());
-        loc.setPitch(view.getPitch());
-        d.teleport(loc);
-        d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                new Vector3f(sx, sy, .015f), new Quaternionf()));
-    }
-
-    private void removePanels() {
-        for (ItemDisplay d : panels) if (d.isValid()) d.remove();
-        panels.clear();
+    private void hideOverlay(Player player) {
+        if (player != null && player.isOnline()) player.clearTitle();
     }
 
     private Sound sound() {
@@ -177,19 +139,19 @@ public final class CinematicManager implements Listener {
 
         if (ending) {
             fadeTick++;
-            updatePanels(camera.getLocation());
+            sendOverlay();
             if (fadeTick >= Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16)))
                 cleanupStop();
             return;
         }
         if (starting) {
             blinkTick++;
-            updatePanels(camera.getLocation());
+            sendOverlay();
             if (blinkTick >= Math.max(1, plugin.getConfig().getInt("cutscene.overlay.blink-duration-ticks", 38))) {
                 starting = false;
                 Location first = playbackFrames.get(0).location();
                 camera.teleport(first);
-                updatePanels(first);
+                sendOverlay();
                 enterFrame(0);
             }
             return;
@@ -206,7 +168,7 @@ public final class CinematicManager implements Listener {
         Location next = interpolate(segment, Math.min(1.0, (double)segmentTick / ticksPerSegment));
         camera.teleport(next);
         if (segmentTick == 0) enterFrame(segment);
-        updatePanels(next);
+        sendOverlay();
         segmentTick++;
         if (segmentTick > ticksPerSegment) {
             segment++;
@@ -244,6 +206,7 @@ public final class CinematicManager implements Listener {
             if (!p.isOnline()) return;
             returns.remove(p.getUniqueId());
             p.sendActionBar(Component.empty());
+            hideOverlay(p);
             restore(p, state);
         }, Math.max(1, plugin.getConfig().getInt("cutscene.overlay.fade-duration-ticks", 16)));
         return true;
@@ -265,10 +228,10 @@ public final class CinematicManager implements Listener {
             if (p != null && p.isOnline()) {
                 returns.remove(entry.getKey());
                 p.sendActionBar(Component.empty());
+                hideOverlay(p);
                 restore(p, entry.getValue());
             }
         }
-        removePanels();
         if (camera != null && camera.isValid()) camera.remove();
         camera = null;
         playbackFrames = List.of();
@@ -291,6 +254,7 @@ public final class CinematicManager implements Listener {
 
     private void restore(Player p, PlayerState s) {
         if (!p.isOnline()) { returns.put(p.getUniqueId(), s); return; }
+        hideOverlay(p);
         p.setSpectatorTarget(null);
         p.setGameMode(s.gameMode());
         p.teleport(s.location());
