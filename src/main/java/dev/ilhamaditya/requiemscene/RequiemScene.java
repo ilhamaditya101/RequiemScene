@@ -12,11 +12,6 @@ public final class RequiemScene extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         saveResource("messages.yml", false);
-        if (Bukkit.getPluginManager().getPlugin("packetevents") == null) {
-            getLogger().severe("PacketEvents is required. Disabling RequiemScene.");
-            Bukkit.getPluginManager().disablePlugin(this);
-            return;
-        }
         crystalManager = new CrystalManager(this);
         frameManager = new SceneFrameManager(this);
         cinematicManager = new CinematicManager(this);
