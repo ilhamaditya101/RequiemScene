@@ -1,0 +1,25 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "requiemscene:ui/letterbox.png",
+      "ascent": 256,
+      "height": 256,
+      "chars": ["\uE000"]
+    },
+    {
+      "type": "bitmap",
+      "file": "requiemscene:ui/letterbox_blink.png",
+      "ascent": 256,
+      "height": 256,
+      "chars": ["\uE001"]
+    },
+    {
+      "type": "bitmap",
+      "file": "requiemscene:ui/fade_out.png",
+      "ascent": 256,
+      "height": 256,
+      "chars": ["\uE002"]
+    }
+  ]
+}
