@@ -74,7 +74,7 @@ public final class EternalCrystalCommand implements CommandExecutor {
                                 (f.text().isEmpty()?"":ChatColor.WHITE+" | Title: "+f.text()));
                     }
                 }
-                case "preview", "start" -> { plugin.cinematic().start(); sender.sendMessage(plugin.message("event-started")); }
+                case "preview", "start" -> { plugin.cinematic().start(sender instanceof Player p ? p : null); sender.sendMessage(plugin.message("event-started")); }
                 case "stop" -> { plugin.cinematic().stop(); sender.sendMessage(plugin.message("event-stopped")); }
                 case "reload" -> { plugin.reloadConfig(); plugin.frames().load(); plugin.crystal().spawn(); sender.sendMessage(plugin.message("reloaded")); }
                 default -> sender.sendMessage(plugin.message("usage"));
