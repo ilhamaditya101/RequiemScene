@@ -13,7 +13,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
-import org.joml.Vector3f;
+import com.github.retrooper.packetevents.util.Vector3f;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import com.github.retrooper.packetevents.PacketEvents;
