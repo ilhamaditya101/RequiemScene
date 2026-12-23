@@ -20,5 +20,9 @@ cutscene:
   seconds-per-frame: 3.0
   sound: BLOCK_BEACON_ACTIVATE
   overlay:
+    # Acuan geometri panel; perubahan FOV client tetap memengaruhi ukuran tampilan perspektif.
+    fov: 70
+    # Tebal letterbox normal (0.0 - 0.4).
+    letterbox-size: 0.12
     blink-duration-ticks: 38
     fade-duration-ticks: 16
