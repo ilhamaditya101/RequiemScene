@@ -22,17 +22,6 @@ jobs:
           cache: maven
       - name: Build with Maven
         run: mvn --batch-mode clean package
-      - name: Build cinematic resource pack
-        run: |
-          python -m pip install --quiet Pillow
-          python tools/build_resource_pack.py
-      - name: Upload cinematic resource pack
-        uses: actions/upload-artifact@v4
-        with:
-          name: RequiemScene-ResourcePack
-          path: dist/RequiemScene-ResourcePack.zip
-          if-no-files-found: error
-          retention-days: 14
       - name: Upload plugin JAR
         uses: actions/upload-artifact@v4
         with:
